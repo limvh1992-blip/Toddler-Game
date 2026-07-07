@@ -62,6 +62,7 @@
   #tabQuiz     { background: #35b88f; }
   #tabLetters  { background: #a06bff; }
   #tabSongs    { background: #ff6f61; }
+  #tabColors   { background: #29b6f6; }
 
   /* ============================================
      PAGE SECTIONS — only the active one is shown
@@ -84,6 +85,9 @@
   #page-songs {
     background: linear-gradient(180deg, #fff0ec 0%, #fff8ec 40%, #f3ecff 100%);
   }
+  #page-colors {
+    background: linear-gradient(180deg, #e8f7ff 0%, #eaf7ff 40%, #f3ecff 100%);
+  }
 
   h1 {
     text-align: center;
@@ -96,6 +100,7 @@
   #page-quiz h1     { color: #35b88f; }
   #page-letters h1  { color: #a06bff; }
   #page-songs h1    { color: #ff6f61; }
+  #page-colors h1   { color: #1c7ed6; }
 
   /* Big name/word banners (shared style, used on all three pages) */
   .name-banner {
@@ -328,6 +333,52 @@
     box-shadow: 0 6px 0 rgba(0,0,0,0.15); min-height: 60px;
   }
   .song-control-btn:active { transform: scale(0.93); }
+
+  /* ============================================
+     COLORS PAGE (Bubble Pop)
+     ============================================ */
+  #colorStarRow {
+    text-align: center; font-size: clamp(1.6rem, 5vw, 2.2rem);
+    letter-spacing: 6px; margin-bottom: 6px; min-height: 1.4em;
+  }
+  #colorPromptBanner {
+    text-align: center; font-size: clamp(1.6rem, 5vw, 2.4rem); font-weight: bold;
+    color: #4a3b6b; min-height: 1.4em; margin-bottom: 10px;
+  }
+  #bubbleArea {
+    position: relative;
+    overflow: hidden;
+    height: min(65vh, 560px);
+    max-width: 900px;
+    margin: 0 auto 14px;
+    border-radius: 28px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.35), rgba(255,255,255,0.05));
+    box-shadow: inset 0 0 30px rgba(0,0,0,0.05);
+  }
+  .bubble {
+    position: absolute;
+    bottom: -110px;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: inset -10px -10px 18px rgba(255,255,255,0.6), inset 8px 8px 14px rgba(0,0,0,0.08);
+    animation-name: bubbleFloat;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+  }
+  @keyframes bubbleFloat {
+    to { transform: translateY(-620px) translateX(var(--driftX, 0px)); opacity: 0.95; }
+  }
+  .pop-particle {
+    position: absolute;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: particleBurst 0.6s ease-out forwards;
+  }
+  @keyframes particleBurst {
+    to { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+  }
+  #colorRestartBtn { color: #1c7ed6; border: 4px solid #cdeaff; }
 </style>
 </head>
 <body>
@@ -341,6 +392,7 @@
     <button id="tabQuiz" class="tab-btn" onclick="showPage('quiz')">🎯 Quiz</button>
     <button id="tabLetters" class="tab-btn" onclick="showPage('letters')">🔤 Letters</button>
     <button id="tabSongs" class="tab-btn" onclick="showPage('songs')">🎵 Songs</button>
+    <button id="tabColors" class="tab-btn" onclick="showPage('colors')">🎈 Colors</button>
   </div>
 
   <!-- ============================================
@@ -422,6 +474,23 @@
     </div>
   </div>
 
+  <!-- ============================================
+       PAGE 6: COLORS (Bubble Pop)
+       Colorful bubbles float up slowly and pop with a burst of
+       particles when tapped. Popping the color that's called out
+       fills a star; popping any other color is still fun and
+       harmless — no penalty, no timer, no failing.
+       ============================================ -->
+  <div id="page-colors" class="page">
+    <h1>Bubble Pop! 🎈</h1>
+    <div id="colorStarRow"></div>
+    <div id="colorPromptBanner">&nbsp;</div>
+    <div id="bubbleArea"></div>
+    <div class="restart-wrap">
+      <button id="colorRestartBtn" class="restart-btn">🔄 Start Over</button>
+    </div>
+  </div>
+
 <script>
 /* =====================================================================
    TAB SWITCHING
@@ -436,6 +505,18 @@ function showPage(pageName) {
 
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   if (typeof songPlaybackId !== "undefined") songPlaybackId++; // stop any song mid-playback
+
+  // Bubbles only spawn while the Colors tab is actually visible, and the
+  // very first "Pop the green bubble!" announcement is spoken here (inside
+  // this click-triggered function) rather than at page load, since browsers
+  // require a real user action before they'll allow speech to play.
+  if (typeof colorsTabActive !== "undefined") {
+    colorsTabActive = (pageName === "colors");
+    if (colorsTabActive && typeof colorsInitialized !== "undefined" && !colorsInitialized) {
+      colorsInitialized = true;
+      announceTarget(bubbleColors.find((c) => c.name === "Green"));
+    }
+  }
 }
 
 /* =====================================================================
@@ -721,6 +802,39 @@ const animalPool = [
   { emoji: "🐰", name: "Bunny",    sound: "squeak"  }
 ];
 const ANIMALS_SHOWN = 9;
+
+/* Letter data is placed here (rather than down in the Letters page section)
+   because the Quiz page's first question can randomly be a letter question,
+   and that happens immediately on page load — so this needs to already
+   exist by then. */
+const letterData = [
+  { letter: "A", word: "Apple",      emoji: "🍎" },
+  { letter: "B", word: "Ball",       emoji: "⚽" },
+  { letter: "C", word: "Cat",        emoji: "🐱" },
+  { letter: "D", word: "Dog",        emoji: "🐶" },
+  { letter: "E", word: "Elephant",   emoji: "🐘" },
+  { letter: "F", word: "Fish",       emoji: "🐟" },
+  { letter: "G", word: "Grapes",     emoji: "🍇" },
+  { letter: "H", word: "Hat",        emoji: "🎩" },
+  { letter: "I", word: "Ice Cream",  emoji: "🍦" },
+  { letter: "J", word: "Juice",      emoji: "🧃" },
+  { letter: "K", word: "Kite",       emoji: "🪁" },
+  { letter: "L", word: "Lion",       emoji: "🦁" },
+  { letter: "M", word: "Moon",       emoji: "🌙" },
+  { letter: "N", word: "Nest",       emoji: "🪹" },
+  { letter: "O", word: "Orange",     emoji: "🍊" },
+  { letter: "P", word: "Pig",        emoji: "🐷" },
+  { letter: "Q", word: "Queen",      emoji: "👑" },
+  { letter: "R", word: "Rainbow",    emoji: "🌈" },
+  { letter: "S", word: "Sun",        emoji: "☀️" },
+  { letter: "T", word: "Tree",       emoji: "🌳" },
+  { letter: "U", word: "Umbrella",   emoji: "☂️" },
+  { letter: "V", word: "Violin",     emoji: "🎻" },
+  { letter: "W", word: "Watermelon", emoji: "🍉" },
+  { letter: "X", word: "X-ray",      emoji: "🩻" },
+  { letter: "Y", word: "Yo-yo",      emoji: "🪀" },
+  { letter: "Z", word: "Zebra",      emoji: "🦓" }
+];
 
 function shuffleArray(array) {
   const copy = [...array];
@@ -1072,36 +1186,9 @@ newQuestion();
    PAGE 4: LETTERS
    Tap a letter -> hear its name and an example word, see a matching
    object pop in. Same simple pattern as the Counting page.
+   (letterData itself is defined earlier in the file, above the Quiz
+   section, since the Quiz needs it available immediately on page load.)
    ===================================================================== */
-const letterData = [
-  { letter: "A", word: "Apple",      emoji: "🍎" },
-  { letter: "B", word: "Ball",       emoji: "⚽" },
-  { letter: "C", word: "Cat",        emoji: "🐱" },
-  { letter: "D", word: "Dog",        emoji: "🐶" },
-  { letter: "E", word: "Elephant",   emoji: "🐘" },
-  { letter: "F", word: "Fish",       emoji: "🐟" },
-  { letter: "G", word: "Grapes",     emoji: "🍇" },
-  { letter: "H", word: "Hat",        emoji: "🎩" },
-  { letter: "I", word: "Ice Cream",  emoji: "🍦" },
-  { letter: "J", word: "Juice",      emoji: "🧃" },
-  { letter: "K", word: "Kite",       emoji: "🪁" },
-  { letter: "L", word: "Lion",       emoji: "🦁" },
-  { letter: "M", word: "Moon",       emoji: "🌙" },
-  { letter: "N", word: "Nest",       emoji: "🪹" },
-  { letter: "O", word: "Orange",     emoji: "🍊" },
-  { letter: "P", word: "Pig",        emoji: "🐷" },
-  { letter: "Q", word: "Queen",      emoji: "👑" },
-  { letter: "R", word: "Rainbow",    emoji: "🌈" },
-  { letter: "S", word: "Sun",        emoji: "☀️" },
-  { letter: "T", word: "Tree",       emoji: "🌳" },
-  { letter: "U", word: "Umbrella",   emoji: "☂️" },
-  { letter: "V", word: "Violin",     emoji: "🎻" },
-  { letter: "W", word: "Watermelon", emoji: "🍉" },
-  { letter: "X", word: "X-ray",      emoji: "🩻" },
-  { letter: "Y", word: "Yo-yo",      emoji: "🪀" },
-  { letter: "Z", word: "Zebra",      emoji: "🦓" }
-];
-
 const letterNameBanner = document.getElementById("letterNameBanner");
 const objectDisplayLetters = document.getElementById("objectDisplayLetters");
 const letterGrid = document.getElementById("letterGrid");
@@ -1311,6 +1398,155 @@ document.getElementById("songBackBtn").addEventListener("click", () => {
 });
 
 renderSongs();
+
+/* =====================================================================
+   PAGE 6: COLORS (Bubble Pop)
+   Bubbles spawn continuously and float upward. Tapping the color that
+   was called out fills a star (celebration only, no real "score" or
+   penalty); tapping any other color just pops harmlessly.
+   ===================================================================== */
+const bubbleColors = [
+  { name: "Red",    bubble: "#ff3b3b", text: "#d10000" },
+  { name: "Orange", bubble: "#ff9500", text: "#cc6d00" },
+  { name: "Yellow", bubble: "#ffd60a", text: "#a37e00" },
+  { name: "Green",  bubble: "#00e676", text: "#0a8a3f" },
+  { name: "Blue",   bubble: "#2979ff", text: "#0d47a1" },
+  { name: "Purple", bubble: "#b026ff", text: "#7b1fa2" },
+  { name: "Pink",   bubble: "#ff2d95", text: "#c2185b" }
+];
+
+const COLOR_STARS_TO_FILL = 5;
+let colorStarsCollected = 0;
+let currentTargetColor = null;
+let colorsTabActive = false;   // only spawn bubbles while this tab is visible
+let colorsInitialized = false; // ensures the first announcement only happens once, from a real click
+
+const colorStarRow = document.getElementById("colorStarRow");
+const colorPromptBanner = document.getElementById("colorPromptBanner");
+const bubbleArea = document.getElementById("bubbleArea");
+
+function renderColorStars() {
+  let stars = "";
+  for (let i = 0; i < COLOR_STARS_TO_FILL; i++) stars += i < colorStarsCollected ? "⭐" : "☆";
+  colorStarRow.textContent = stars;
+}
+
+function announceTarget(color) {
+  currentTargetColor = color;
+  colorPromptBanner.innerHTML = 'Pop the <span style="color:' + color.text + '">' + color.name + '</span> bubble!';
+  speak("Pop the " + color.name + " bubble!", { rate: 0.6 });
+
+  // Make sure the child doesn't have to wait long to see the color that
+  // was just called out — spawn one right away, plus a couple more soon
+  // after, in addition to the normal random spawning.
+  if (colorsTabActive) {
+    spawnBubble(color);
+    setTimeout(() => { if (colorsTabActive) spawnBubble(color); }, 1600);
+  }
+}
+
+function pickNewTarget() {
+  let next = bubbleColors[Math.floor(Math.random() * bubbleColors.length)];
+  while (currentTargetColor && next.name === currentTargetColor.name) {
+    next = bubbleColors[Math.floor(Math.random() * bubbleColors.length)];
+  }
+  announceTarget(next);
+}
+
+// A quick, neutral "pop" sound used for every bubble (right or wrong) —
+// the cheerful chime on top of this is what signals a correct pop.
+function playPopSound() {
+  const ctx = getAudioContext();
+  playNoiseBurst(ctx, { duration: 0.1, filterFreq: 1400, filterType: "bandpass", volume: 0.25 });
+}
+
+// Little burst of colored particles at the tapped bubble's position
+function launchBubbleParticles(x, y, hex) {
+  for (let i = 0; i < 12; i++) {
+    const particle = document.createElement("div");
+    particle.className = "pop-particle";
+    particle.style.left = x + "px";
+    particle.style.top = y + "px";
+    particle.style.background = hex;
+    const angle = Math.random() * Math.PI * 2;
+    const distance = 40 + Math.random() * 40;
+    particle.style.setProperty("--dx", Math.cos(angle) * distance + "px");
+    particle.style.setProperty("--dy", Math.sin(angle) * distance + "px");
+    bubbleArea.appendChild(particle);
+    particle.addEventListener("animationend", () => particle.remove());
+  }
+}
+
+function spawnBubble(forcedColor) {
+  if (!colorsTabActive) return; // don't spawn while the tab isn't visible
+
+  let color;
+  if (forcedColor) {
+    color = forcedColor;
+  } else if (currentTargetColor && Math.random() < 0.4) {
+    // Bias: 40% chance any given bubble is the target color, so the child
+    // doesn't have to wait long between chances to pop the right one.
+    color = currentTargetColor;
+  } else {
+    color = bubbleColors[Math.floor(Math.random() * bubbleColors.length)];
+  }
+
+  const size = 60 + Math.random() * 50;
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.style.width = size + "px";
+  bubble.style.height = size + "px";
+  bubble.style.left = Math.random() * 85 + "%";
+  bubble.style.background = "radial-gradient(circle at 30% 30%, #ffffffcc, " + color.bubble + ")";
+  bubble.style.setProperty("--driftX", (Math.random() * 80 - 40) + "px");
+  bubble.style.animationDuration = (13 + Math.random() * 6) + "s"; // slow, gentle float
+
+  bubble.addEventListener("animationend", () => bubble.remove()); // drifts away harmlessly if never tapped
+  bubble.addEventListener("click", () => handleBubblePop(bubble, color));
+
+  bubbleArea.appendChild(bubble);
+}
+
+function handleBubblePop(bubble, color) {
+  const areaRect = bubbleArea.getBoundingClientRect();
+  const bubbleRect = bubble.getBoundingClientRect();
+  const x = bubbleRect.left - areaRect.left + bubbleRect.width / 2;
+  const y = bubbleRect.top - areaRect.top + bubbleRect.height / 2;
+
+  launchBubbleParticles(x, y, color.bubble);
+  bubble.remove();
+
+  if (color.name === currentTargetColor.name) {
+    playCorrectChime();
+    colorStarsCollected++;
+    renderColorStars();
+
+    if (colorStarsCollected >= COLOR_STARS_TO_FILL) {
+      setTimeout(() => {
+        launchConfetti(50);
+        speak("Wonderful popping!", { rate: 0.6 });
+        colorStarsCollected = 0;
+        renderColorStars();
+      }, 400);
+    }
+    setTimeout(pickNewTarget, 1000);
+  } else {
+    playPopSound();
+    // No penalty at all — the same target stays active, they just try another bubble
+  }
+}
+
+setInterval(spawnBubble, 1400); // spawns continuously; spawnBubble() itself checks colorsTabActive
+
+document.getElementById("colorRestartBtn").addEventListener("click", () => {
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  bubbleArea.innerHTML = "";
+  colorStarsCollected = 0;
+  renderColorStars();
+  pickNewTarget();
+});
+
+renderColorStars();
 </script>
 
 </body>
