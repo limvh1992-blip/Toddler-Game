@@ -60,6 +60,8 @@
   #tabAnimals  { background: #ff8bb0; }
   #tabCounting { background: #ffb648; }
   #tabQuiz     { background: #35b88f; }
+  #tabLetters  { background: #a06bff; }
+  #tabSongs    { background: #ff6f61; }
 
   /* ============================================
      PAGE SECTIONS — only the active one is shown
@@ -76,6 +78,12 @@
   #page-quiz {
     background: linear-gradient(180deg, #eafcf5 0%, #eaf7ff 40%, #fff8ec 100%);
   }
+  #page-letters {
+    background: linear-gradient(180deg, #f3ecff 0%, #eaf7ff 40%, #fff0f6 100%);
+  }
+  #page-songs {
+    background: linear-gradient(180deg, #fff0ec 0%, #fff8ec 40%, #f3ecff 100%);
+  }
 
   h1 {
     text-align: center;
@@ -86,6 +94,8 @@
   #page-animals h1  { color: #ff6fa8; }
   #page-counting h1 { color: #4fd3c4; }
   #page-quiz h1     { color: #35b88f; }
+  #page-letters h1  { color: #a06bff; }
+  #page-songs h1    { color: #ff6f61; }
 
   /* Big name/word banners (shared style, used on all three pages) */
   .name-banner {
@@ -266,6 +276,58 @@
     25%      { transform: translateX(-8px); }
     75%      { transform: translateX(8px); }
   }
+
+  /* ============================================
+     LETTERS PAGE
+     ============================================ */
+  #objectDisplayLetters {
+    min-height: 130px; max-width: 900px; margin: 0 auto 20px; padding: 10px 20px;
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+    gap: 10px; font-size: clamp(2rem, 6vw, 3rem);
+  }
+  #letterGrid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+    gap: 14px; max-width: 900px; margin: 0 auto; padding: 10px 20px 20px;
+  }
+  .letter-btn {
+    border: none; border-radius: 24px; padding: 16px 6px;
+    font-size: clamp(1.8rem, 6vw, 2.6rem); font-weight: bold; color: #4a3b6b;
+    cursor: pointer; box-shadow: 0 6px 0 rgba(0,0,0,0.15);
+    transition: transform 0.08s ease; min-height: 95px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .letter-btn:active { transform: scale(0.92); }
+
+  /* ============================================
+     SONGS PAGE
+     ============================================ */
+  #songGrid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 20px; max-width: 700px; margin: 0 auto; padding: 10px 20px 20px;
+  }
+  .song-btn {
+    border: none; border-radius: 30px; padding: 26px 14px;
+    font-size: clamp(1.2rem, 4vw, 1.6rem); font-weight: bold; color: #4a3b6b;
+    cursor: pointer; box-shadow: 0 8px 0 rgba(0,0,0,0.15);
+    transition: transform 0.08s ease; min-height: 130px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  }
+  .song-btn span.song-emoji { font-size: clamp(2.5rem, 8vw, 3.5rem); }
+  .song-btn:active { transform: scale(0.94); }
+
+  #songPlayer { display: none; text-align: center; padding: 10px 20px; }
+  #songLyricLine {
+    font-size: clamp(1.8rem, 6vw, 3rem); font-weight: bold; color: #ff6f61;
+    text-shadow: 2px 2px 0 #fff; min-height: 2.6em; max-width: 700px; margin: 10px auto;
+  }
+  #songLyricLine.pop { animation: popText 0.4s ease; }
+  #songControls { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+  .song-control-btn {
+    font-size: 1.2rem; font-weight: bold; color: #fff; background: #ff6f61;
+    border: none; border-radius: 30px; padding: 14px 26px; cursor: pointer;
+    box-shadow: 0 6px 0 rgba(0,0,0,0.15); min-height: 60px;
+  }
+  .song-control-btn:active { transform: scale(0.93); }
 </style>
 </head>
 <body>
@@ -277,6 +339,8 @@
     <button id="tabAnimals" class="tab-btn active" onclick="showPage('animals')">🐾 Animals</button>
     <button id="tabCounting" class="tab-btn" onclick="showPage('counting')">🔢 Counting</button>
     <button id="tabQuiz" class="tab-btn" onclick="showPage('quiz')">🎯 Quiz</button>
+    <button id="tabLetters" class="tab-btn" onclick="showPage('letters')">🔤 Letters</button>
+    <button id="tabSongs" class="tab-btn" onclick="showPage('songs')">🎵 Songs</button>
   </div>
 
   <!-- ============================================
@@ -314,7 +378,7 @@
        PAGE 3: QUIZ
        ============================================ -->
   <div id="page-quiz" class="page">
-    <h1>Number Quiz! 🎯</h1>
+    <h1>Learning Quiz! 🎯</h1>
     <div id="starRow"></div>
     <div id="quizPromptBanner" class="prompt-banner">&nbsp;</div>
     <div id="objectDisplayQuiz"></div>
@@ -324,6 +388,37 @@
     <div id="answerGrid"></div>
     <div class="restart-wrap">
       <button id="quizRestartBtn" class="restart-btn">🔄 Start Over</button>
+    </div>
+  </div>
+
+  <!-- ============================================
+       PAGE 4: LETTERS
+       ============================================ -->
+  <div id="page-letters" class="page">
+    <h1>Learn Letters! 🔤</h1>
+    <div id="letterNameBanner" class="name-banner">&nbsp;</div>
+    <div id="objectDisplayLetters"></div>
+    <div id="letterGrid"></div>
+    <div class="restart-wrap">
+      <button id="letterRestartBtn" class="restart-btn">🔄 Start Over</button>
+    </div>
+  </div>
+
+  <!-- ============================================
+       PAGE 5: SING-ALONG SONGS
+       Traditional public-domain nursery rhymes only — melodies are
+       synthesized fresh with the Web Audio API (not recordings),
+       and lyrics are the classic, centuries-old public domain words.
+       ============================================ -->
+  <div id="page-songs" class="page">
+    <h1>Sing Along! 🎵</h1>
+    <div id="songGrid"></div>
+    <div id="songPlayer">
+      <div id="songLyricLine">&nbsp;</div>
+      <div id="songControls">
+        <button id="songReplayBtn" class="song-control-btn">🔁 Sing Again</button>
+        <button id="songBackBtn" class="song-control-btn">⬅ Back to Songs</button>
+      </div>
     </div>
   </div>
 
@@ -340,6 +435,7 @@ function showPage(pageName) {
   document.getElementById("tab" + pageName.charAt(0).toUpperCase() + pageName.slice(1)).classList.add("active");
 
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  if (typeof songPlaybackId !== "undefined") songPlaybackId++; // stop any song mid-playback
 }
 
 /* =====================================================================
@@ -754,7 +850,7 @@ function handleNumberTap(n, btn) {
   function countStep(i) {
     if (i > n) {
       playTaDa();
-      speak("That's " + numberWords[n].toLowerCase() + "!", { rate: 0.65 });
+      speak("That's " + numberWords[n].toLowerCase() + "!", { rate: 0.5 });
       return;
     }
     const word = numberWords[i];
@@ -764,10 +860,10 @@ function handleNumberTap(n, btn) {
     objectDisplayCount.appendChild(obj);
     playClick(600 + i * 10);
 
-    speak(word, { rate: 0.65 });
+    speak(word, { rate: 0.5 });
 
-    const minSpeakTime = Math.max(850, word.length * 140);
-    setTimeout(() => countStep(i + 1), minSpeakTime + 300);
+    const minSpeakTime = Math.max(1200, word.length * 190);
+    setTimeout(() => countStep(i + 1), minSpeakTime + 500);
   }
   countStep(1);
 }
@@ -782,12 +878,19 @@ document.getElementById("countRestartBtn").addEventListener("click", () => {
 
 /* =====================================================================
    PAGE 3: QUIZ
+   Mixes three kinds of questions, picked randomly each round:
+     - numbers (see objects / hear a number spoken)
+     - letters (see a letter / hear a letter spoken)
+     - animals (hear an animal's sound / hear its name spoken)
    ===================================================================== */
 const MIN_NUM = 1;
 const MAX_NUM = 10;
 const STARS_TO_FILL = 5;
 let starsCollected = 0;
-let currentAnswer = null;
+
+// Describes the currently active question so handleQuizAnswer() and the
+// listen button know what to check against and what to say.
+let currentQuestion = null;
 
 const starRow = document.getElementById("starRow");
 const quizPromptBanner = document.getElementById("quizPromptBanner");
@@ -802,60 +905,137 @@ function renderStars() {
   starRow.textContent = stars;
 }
 
-function pickDistractors(correct, count) {
-  const options = new Set([correct]);
-  while (options.size < count) {
-    options.add(Math.floor(Math.random() * (MAX_NUM - MIN_NUM + 1)) + MIN_NUM);
+// Picks `count` unique items from `pool`, always including `correctItem`,
+// then shuffles the order. `keyFn` turns an item into a comparable value
+// (since letters/animals are objects, not plain numbers).
+function pickChoices(pool, correctItem, count, keyFn) {
+  const chosen = [correctItem];
+  const usedKeys = new Set([keyFn(correctItem)]);
+  while (chosen.length < count) {
+    const candidate = pool[Math.floor(Math.random() * pool.length)];
+    const key = keyFn(candidate);
+    if (!usedKeys.has(key)) {
+      usedKeys.add(key);
+      chosen.push(candidate);
+    }
   }
-  return [...options].sort(() => Math.random() - 0.5);
+  return chosen.sort(() => Math.random() - 0.5);
+}
+
+/* ---- Question builders — each returns a currentQuestion object ---- */
+
+function buildNumberQuestion() {
+  const correct = Math.floor(Math.random() * (MAX_NUM - MIN_NUM + 1)) + MIN_NUM;
+  const mode = Math.random() < 0.5 ? "see" : "hear";
+  const numberPool = [];
+  for (let i = MIN_NUM; i <= MAX_NUM; i++) numberPool.push(i);
+  const choices = pickChoices(numberPool, correct, 4, (n) => n);
+
+  return {
+    kind: "number",
+    mode,
+    correctKey: correct,
+    choiceLabels: choices.map((n) => ({ key: n, label: String(n) })),
+    renderSeePrompt() {
+      quizPromptBanner.textContent = "How many do you see?";
+      const emoji = objectEmojis[Math.floor(Math.random() * objectEmojis.length)];
+      for (let i = 0; i < correct; i++) {
+        const obj = document.createElement("span");
+        obj.className = "pop-object";
+        obj.textContent = emoji;
+        obj.style.animationDelay = (i * 0.08) + "s";
+        objectDisplayQuiz.appendChild(obj);
+      }
+    },
+    listenLabel: "🔊 Hear the Number",
+    listenAgainLabel: "🔊 Hear it again",
+    hearPrompt: "Tap the button to hear a number!",
+    afterHearPrompt: "Tap the number you heard!",
+    playListenSound() { speak(numberWords[correct], { rate: 0.6 }); },
+    correctSpokenText: "Yes! " + numberWords[correct] + "!"
+  };
+}
+
+function buildLetterQuestion() {
+  const correctItem = letterData[Math.floor(Math.random() * letterData.length)];
+  const choices = pickChoices(letterData, correctItem, 4, (item) => item.letter);
+
+  return {
+    kind: "letter",
+    mode: "hear",
+    correctKey: correctItem.letter,
+    choiceLabels: choices.map((item) => ({ key: item.letter, label: item.letter })),
+    // Letters only ask "tap the letter you heard" — no visual "see" round
+    renderSeePrompt() {},
+    listenLabel: "🔊 Hear the Letter",
+    listenAgainLabel: "🔊 Hear it again",
+    hearPrompt: "Tap the button to hear a letter!",
+    afterHearPrompt: "Tap the letter you heard!",
+    playListenSound() { speak(correctItem.letter.toLowerCase(), { rate: 0.5 }); },
+    correctSpokenText: "Yes! " + correctItem.letter.toLowerCase() + "!"
+  };
+}
+
+function buildAnimalQuestion() {
+  const correctItem = animalPool[Math.floor(Math.random() * animalPool.length)];
+  const choices = pickChoices(animalPool, correctItem, 4, (item) => item.emoji);
+
+  return {
+    kind: "animal",
+    mode: "hear",
+    correctKey: correctItem.emoji,
+    choiceLabels: choices.map((item) => ({ key: item.emoji, label: item.emoji })),
+    // Animals only ask "tap the animal you heard" — no visual "see" round
+    renderSeePrompt() {},
+    listenLabel: "🔊 Hear the Name",
+    listenAgainLabel: "🔊 Hear it again",
+    hearPrompt: "Tap the button to hear an animal name!",
+    afterHearPrompt: "Tap the animal you heard!",
+    playListenSound() { speak(correctItem.name, { rate: 0.6 }); },
+    correctSpokenText: "Yes! " + correctItem.name + "!"
+  };
 }
 
 function newQuestion() {
-  currentAnswer = Math.floor(Math.random() * (MAX_NUM - MIN_NUM + 1)) + MIN_NUM;
-  const questionType = Math.random() < 0.5 ? "see" : "hear";
-  const answerChoices = pickDistractors(currentAnswer, 4);
+  const builders = [buildNumberQuestion, buildLetterQuestion, buildAnimalQuestion];
+  const build = builders[Math.floor(Math.random() * builders.length)];
+  currentQuestion = build();
 
   objectDisplayQuiz.innerHTML = "";
   answerGrid.innerHTML = "";
 
-  if (questionType === "see") {
+  // Animal questions are always audio-based ("sound"/"name" mode);
+  // number and letter questions can be "see" or "hear".
+  const isSeeMode = currentQuestion.mode === "see";
+
+  if (isSeeMode) {
     listenWrap.style.display = "none";
-    quizPromptBanner.textContent = "How many do you see?";
-    const emoji = objectEmojis[Math.floor(Math.random() * objectEmojis.length)];
-    for (let i = 0; i < currentAnswer; i++) {
-      const obj = document.createElement("span");
-      obj.className = "pop-object";
-      obj.textContent = emoji;
-      obj.style.animationDelay = (i * 0.08) + "s";
-      objectDisplayQuiz.appendChild(obj);
-    }
+    currentQuestion.renderSeePrompt();
   } else {
     listenWrap.style.display = "block";
-    quizPromptBanner.textContent = "Tap the button to hear a number!";
-    // We do NOT speak automatically — only when the child taps the button below.
+    quizPromptBanner.textContent = currentQuestion.hearPrompt;
+    listenBtn.textContent = currentQuestion.listenLabel;
+    listenBtn.onclick = () => {
+      currentQuestion.playListenSound();
+      quizPromptBanner.textContent = currentQuestion.afterHearPrompt;
+      listenBtn.textContent = currentQuestion.listenAgainLabel;
+    };
   }
 
-  answerChoices.forEach((num, index) => {
+  currentQuestion.choiceLabels.forEach((choice, index) => {
     const btn = document.createElement("button");
     btn.className = "answer-btn color-" + index;
-    btn.textContent = num;
-    btn.addEventListener("click", () => handleQuizAnswer(num, btn));
+    btn.textContent = choice.label;
+    btn.addEventListener("click", () => handleQuizAnswer(choice.key, btn));
     answerGrid.appendChild(btn);
   });
-
-  listenBtn.textContent = "🔊 Hear the Number";
-  listenBtn.onclick = () => {
-    speak(numberWords[currentAnswer], { rate: 0.7 });
-    quizPromptBanner.textContent = "Tap the number you heard!";
-    listenBtn.textContent = "🔊 Hear it again";
-  };
 }
 
-function handleQuizAnswer(num, btn) {
-  if (num === currentAnswer) {
+function handleQuizAnswer(key, btn) {
+  if (key === currentQuestion.correctKey) {
     btn.classList.add("correct");
     playCorrectChime();
-    speak("Yes! " + numberWords[currentAnswer] + "!", { rate: 0.7 });
+    speak(currentQuestion.correctSpokenText, { rate: 0.6 });
 
     starsCollected++;
     renderStars();
@@ -863,18 +1043,18 @@ function handleQuizAnswer(num, btn) {
     if (starsCollected >= STARS_TO_FILL) {
       setTimeout(() => {
         launchConfetti(50);
-        speak("Wonderful job!", { rate: 0.7 });
+        speak("Wonderful job!", { rate: 0.6 });
         starsCollected = 0;
         renderStars();
       }, 500);
     }
-    setTimeout(newQuestion, 1400);
+    setTimeout(newQuestion, 1600);
   } else {
     btn.classList.remove("shake");
     void btn.offsetWidth;
     btn.classList.add("shake");
     playTryAgainTone();
-    speak("Try again!", { rate: 0.7 });
+    speak("Try again!", { rate: 0.6 });
   }
 }
 
@@ -887,6 +1067,250 @@ document.getElementById("quizRestartBtn").addEventListener("click", () => {
 
 renderStars();
 newQuestion();
+
+/* =====================================================================
+   PAGE 4: LETTERS
+   Tap a letter -> hear its name and an example word, see a matching
+   object pop in. Same simple pattern as the Counting page.
+   ===================================================================== */
+const letterData = [
+  { letter: "A", word: "Apple",      emoji: "🍎" },
+  { letter: "B", word: "Ball",       emoji: "⚽" },
+  { letter: "C", word: "Cat",        emoji: "🐱" },
+  { letter: "D", word: "Dog",        emoji: "🐶" },
+  { letter: "E", word: "Elephant",   emoji: "🐘" },
+  { letter: "F", word: "Fish",       emoji: "🐟" },
+  { letter: "G", word: "Grapes",     emoji: "🍇" },
+  { letter: "H", word: "Hat",        emoji: "🎩" },
+  { letter: "I", word: "Ice Cream",  emoji: "🍦" },
+  { letter: "J", word: "Juice",      emoji: "🧃" },
+  { letter: "K", word: "Kite",       emoji: "🪁" },
+  { letter: "L", word: "Lion",       emoji: "🦁" },
+  { letter: "M", word: "Moon",       emoji: "🌙" },
+  { letter: "N", word: "Nest",       emoji: "🪹" },
+  { letter: "O", word: "Orange",     emoji: "🍊" },
+  { letter: "P", word: "Pig",        emoji: "🐷" },
+  { letter: "Q", word: "Queen",      emoji: "👑" },
+  { letter: "R", word: "Rainbow",    emoji: "🌈" },
+  { letter: "S", word: "Sun",        emoji: "☀️" },
+  { letter: "T", word: "Tree",       emoji: "🌳" },
+  { letter: "U", word: "Umbrella",   emoji: "☂️" },
+  { letter: "V", word: "Violin",     emoji: "🎻" },
+  { letter: "W", word: "Watermelon", emoji: "🍉" },
+  { letter: "X", word: "X-ray",      emoji: "🩻" },
+  { letter: "Y", word: "Yo-yo",      emoji: "🪀" },
+  { letter: "Z", word: "Zebra",      emoji: "🦓" }
+];
+
+const letterNameBanner = document.getElementById("letterNameBanner");
+const objectDisplayLetters = document.getElementById("objectDisplayLetters");
+const letterGrid = document.getElementById("letterGrid");
+
+function renderLetters() {
+  letterGrid.innerHTML = "";
+  letterData.forEach((item, index) => {
+    const btn = document.createElement("button");
+    btn.className = "letter-btn color-" + (index % 6);
+    btn.textContent = item.letter;
+    btn.addEventListener("click", () => {
+      btn.classList.remove("bounce");
+      void btn.offsetWidth;
+      btn.classList.add("bounce");
+
+      letterNameBanner.textContent = item.letter + " is for " + item.word;
+      letterNameBanner.classList.remove("pop");
+      void letterNameBanner.offsetWidth;
+      letterNameBanner.classList.add("pop");
+
+      objectDisplayLetters.innerHTML = "";
+      const obj = document.createElement("span");
+      obj.className = "pop-object";
+      obj.textContent = item.emoji;
+      objectDisplayLetters.appendChild(obj);
+
+      playClick(650);
+      speak(item.letter + " is for " + item.word, { rate: 0.5 });
+    });
+    letterGrid.appendChild(btn);
+  });
+}
+renderLetters();
+
+document.getElementById("letterRestartBtn").addEventListener("click", () => {
+  letterNameBanner.textContent = "\u00A0";
+  letterNameBanner.classList.remove("pop");
+  objectDisplayLetters.innerHTML = "";
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+});
+
+/* =====================================================================
+   PAGE 5: SING-ALONG SONGS
+   Melodies are built note-by-note with the Web Audio API (our own
+   synthesized notes, not a recording), and lyrics are classic,
+   centuries-old public domain nursery rhymes.
+   ===================================================================== */
+
+// Musical note frequencies (Hz) used to build the melodies below
+const NOTE = {
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23,
+  G4: 392.00, A4: 440.00, B4: 493.88, C5: 523.25, D5: 587.33
+};
+
+// Plays one musical note with a warm, gentle envelope (like a xylophone)
+function playNote(freq, duration) {
+  const ctx = getAudioContext();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.001, ctx.currentTime);
+  gain.gain.linearRampToValueAtTime(0.3, ctx.currentTime + 0.03);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime + duration);
+}
+
+// Builds a gentle up-and-down melodic contour for lines we haven't
+// hand-written exact notes for — keeps things musical without needing
+// a hand-tuned note for every single syllable.
+function contourNotes(syllableCount) {
+  const scale = [NOTE.C4, NOTE.D4, NOTE.E4, NOTE.F4, NOTE.G4, NOTE.A4, NOTE.G4, NOTE.F4, NOTE.E4, NOTE.D4];
+  const notes = [];
+  for (let i = 0; i < syllableCount; i++) {
+    notes.push(scale[i % scale.length]);
+  }
+  return notes;
+}
+
+const NOTE_DURATION = 0.4; // seconds per note — matches a gentle singing pace
+
+const songs = [
+  {
+    title: "Twinkle Twinkle Little Star",
+    emoji: "⭐",
+    lines: [
+      { text: "Twinkle, twinkle, little star,", notes: [NOTE.C4, NOTE.C4, NOTE.G4, NOTE.G4, NOTE.A4, NOTE.A4, NOTE.G4] },
+      { text: "How I wonder what you are!",     notes: [NOTE.F4, NOTE.F4, NOTE.E4, NOTE.E4, NOTE.D4, NOTE.D4, NOTE.C4] },
+      { text: "Up above the world so high,",    notes: [NOTE.G4, NOTE.G4, NOTE.F4, NOTE.F4, NOTE.E4, NOTE.E4, NOTE.D4] },
+      { text: "Like a diamond in the sky.",     notes: [NOTE.G4, NOTE.G4, NOTE.F4, NOTE.F4, NOTE.E4, NOTE.E4, NOTE.D4] },
+      { text: "Twinkle, twinkle, little star,", notes: [NOTE.C4, NOTE.C4, NOTE.G4, NOTE.G4, NOTE.A4, NOTE.A4, NOTE.G4] },
+      { text: "How I wonder what you are!",     notes: [NOTE.F4, NOTE.F4, NOTE.E4, NOTE.E4, NOTE.D4, NOTE.D4, NOTE.C4] }
+    ]
+  },
+  {
+    title: "Row, Row, Row Your Boat",
+    emoji: "🚣",
+    lines: [
+      { text: "Row, row, row your boat,",                          notes: [NOTE.C4, NOTE.C4, NOTE.C4, NOTE.D4, NOTE.E4] },
+      { text: "Gently down the stream.",                           notes: [NOTE.E4, NOTE.D4, NOTE.E4, NOTE.F4, NOTE.G4] },
+      { text: "Merrily, merrily, merrily, merrily,",                notes: [NOTE.C5, NOTE.C5, NOTE.C5, NOTE.G4, NOTE.G4, NOTE.G4, NOTE.E4, NOTE.E4, NOTE.E4, NOTE.C4, NOTE.C4, NOTE.C4] },
+      { text: "Life is but a dream.",                              notes: [NOTE.G4, NOTE.F4, NOTE.E4, NOTE.D4, NOTE.C4] }
+    ]
+  },
+  {
+    title: "Itsy Bitsy Spider",
+    emoji: "🕷️",
+    lines: [
+      { text: "The itsy bitsy spider climbed up the water spout.",       notes: contourNotes(11) },
+      { text: "Down came the rain and washed the spider out.",           notes: contourNotes(9).reverse() },
+      { text: "Out came the sun and dried up all the rain,",             notes: contourNotes(10) },
+      { text: "And the itsy bitsy spider climbed up the spout again.",   notes: contourNotes(12) }
+    ]
+  },
+  {
+    title: "Old MacDonald Had a Farm",
+    emoji: "🚜",
+    lines: [
+      { text: "Old MacDonald had a farm, E-I-E-I-O!", notes: [NOTE.C4, NOTE.C4, NOTE.C4, NOTE.G4, NOTE.A4, NOTE.A4, NOTE.G4, NOTE.E4, NOTE.E4, NOTE.D4, NOTE.D4, NOTE.C4] },
+      { text: "And on his farm he had a Cow, E-I-E-I-O!", notes: contourNotes(12), animalSound: "moo" },
+      { text: "With a moo moo here, and a moo moo there!", notes: contourNotes(11) },
+      { text: "And on his farm he had a Duck, E-I-E-I-O!", notes: contourNotes(12), animalSound: "quack" },
+      { text: "With a quack quack here, and a quack quack there!", notes: contourNotes(12) },
+      { text: "And on his farm he had a Dog, E-I-E-I-O!", notes: contourNotes(12), animalSound: "bark" },
+      { text: "With a woof woof here, and a woof woof there!", notes: contourNotes(11) },
+      { text: "Old MacDonald had a farm, E-I-E-I-O!", notes: [NOTE.C4, NOTE.C4, NOTE.C4, NOTE.G4, NOTE.A4, NOTE.A4, NOTE.G4, NOTE.E4, NOTE.E4, NOTE.D4, NOTE.D4, NOTE.C4] }
+    ]
+  }
+];
+
+const songGrid = document.getElementById("songGrid");
+const songPlayer = document.getElementById("songPlayer");
+const songLyricLine = document.getElementById("songLyricLine");
+
+function renderSongs() {
+  songGrid.innerHTML = "";
+  songs.forEach((song) => {
+    const btn = document.createElement("button");
+    btn.className = "song-btn color-" + (Math.floor(Math.random() * 6));
+    btn.innerHTML = '<span class="song-emoji">' + song.emoji + '</span>' + song.title;
+    btn.addEventListener("click", () => playSong(song));
+    songGrid.appendChild(btn);
+  });
+}
+
+let songPlaybackId = 0; // lets us cancel an in-progress song if the user navigates away
+let currentSong = null; // remembers which song is active, so "Sing Again" can replay it
+
+function playSong(song) {
+  currentSong = song;
+  songPlaybackId++;
+  const thisPlaybackId = songPlaybackId;
+
+  songGrid.style.display = "none";
+  songPlayer.style.display = "block";
+
+  function playLine(index) {
+    if (thisPlaybackId !== songPlaybackId) return; // a newer action cancelled this song
+    if (index >= song.lines.length) {
+      songLyricLine.textContent = "The End! 🎉";
+      songLyricLine.classList.remove("pop");
+      void songLyricLine.offsetWidth;
+      songLyricLine.classList.add("pop");
+      playCorrectChime();
+      return;
+    }
+
+    const line = song.lines[index];
+    songLyricLine.textContent = line.text;
+    songLyricLine.classList.remove("pop");
+    void songLyricLine.offsetWidth;
+    songLyricLine.classList.add("pop");
+
+    // Play the melody notes for this line
+    line.notes.forEach((freq, i) => {
+      setTimeout(() => {
+        if (thisPlaybackId === songPlaybackId) playNote(freq, NOTE_DURATION * 0.95);
+      }, i * NOTE_DURATION * 1000);
+    });
+    const lineDuration = line.notes.length * NOTE_DURATION * 1000;
+
+    // If this line has a fun animal sound (Old MacDonald), play it right after
+    if (line.animalSound) {
+      setTimeout(() => {
+        if (thisPlaybackId === songPlaybackId) playAnimalSound(line.animalSound);
+      }, lineDuration + 150);
+    }
+
+    const pauseAfter = line.animalSound ? 900 : 400;
+    setTimeout(() => playLine(index + 1), lineDuration + pauseAfter);
+  }
+
+  playLine(0);
+}
+
+document.getElementById("songReplayBtn").addEventListener("click", () => {
+  if (currentSong) playSong(currentSong);
+});
+
+document.getElementById("songBackBtn").addEventListener("click", () => {
+  songPlaybackId++; // cancel any in-progress playback
+  songGrid.style.display = "grid";
+  songPlayer.style.display = "none";
+});
+
+renderSongs();
 </script>
 
 </body>
