@@ -350,6 +350,24 @@
     text-align: center; font-size: clamp(1.6rem, 5vw, 2.4rem); font-weight: bold;
     color: #4a3b6b; min-height: 1.4em; margin-bottom: 10px;
   }
+  #levelSelectorLabel {
+    text-align: center; font-size: 1.1rem; font-weight: bold; color: #4a3b6b;
+    margin-bottom: 6px;
+  }
+  #levelSelector {
+    display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
+    max-width: 600px; margin: 0 auto 14px; padding: 0 10px;
+  }
+  .level-btn {
+    width: 48px; height: 48px; border-radius: 50%;
+    border: 3px solid #cdeaff; background: #fff; color: #1c7ed6;
+    font-size: 1.1rem; font-weight: bold; cursor: pointer;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.12);
+  }
+  .level-btn.active {
+    background: #29b6f6; color: #fff; border-color: #0d8fd6;
+  }
+  .level-btn:active { transform: scale(0.9); }
   #bubbleArea {
     position: relative;
     overflow: hidden;
@@ -363,12 +381,54 @@
   .bubble {
     position: absolute;
     bottom: -110px;
-    border-radius: 50%;
     cursor: pointer;
-    box-shadow: inset -10px -10px 18px rgba(255,255,255,0.6), inset 8px 8px 14px rgba(0,0,0,0.08);
     animation-name: bubbleFloat;
     animation-timing-function: linear;
     animation-fill-mode: forwards;
+  }
+  /* Shape variants — color/gradient is set inline per bubble in JS,
+     these classes just control the outline */
+  .bubble.shape-circle, .bubble.shape-square, .bubble.shape-rectangle {
+    box-shadow: inset -10px -10px 18px rgba(255,255,255,0.6), inset 8px 8px 14px rgba(0,0,0,0.08);
+  }
+  .bubble.shape-circle    { border-radius: 50%; }
+  .bubble.shape-square    { border-radius: 18%; }
+  .bubble.shape-rectangle { border-radius: 18%; }
+  .bubble.shape-triangle  {
+    clip-path: polygon(50% 2%, 2% 98%, 98% 98%);
+    box-shadow: none;
+  }
+  .bubble.shape-diamond   {
+    clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+    box-shadow: none;
+  }
+  /* Hearts use the classic two-lobe technique: the bubble itself becomes
+     invisible, and two pseudo-elements (rounded rectangles rotated
+     toward each other) form the heart shape, colored via --bubble-hex. */
+  .bubble.shape-heart {
+    background: transparent !important;
+    box-shadow: none !important;
+    border-radius: 0;
+  }
+  .bubble.shape-heart::before,
+  .bubble.shape-heart::after {
+    content: "";
+    position: absolute;
+    width: 52%;
+    height: 80%;
+    top: 0;
+    background: var(--bubble-hex);
+    border-radius: 50% 50% 0 0;
+  }
+  .bubble.shape-heart::before {
+    left: 50%;
+    transform: rotate(-45deg);
+    transform-origin: 0% 100%;
+  }
+  .bubble.shape-heart::after {
+    left: 0%;
+    transform: rotate(45deg);
+    transform-origin: 100% 100%;
   }
   @keyframes bubbleFloat {
     to { transform: translateY(-620px) translateX(var(--driftX, 0px)); opacity: 0.95; }
@@ -546,6 +606,8 @@
     <h1>Bubble Pop! 🎈</h1>
     <div id="colorStarRow"></div>
     <div id="colorPromptBanner">&nbsp;</div>
+    <div id="levelSelectorLabel">Level:</div>
+    <div id="levelSelector"></div>
     <div id="bubbleArea"></div>
     <div class="restart-wrap">
       <button id="colorRestartBtn" class="restart-btn">🔄 Start Over</button>
@@ -596,7 +658,7 @@ function showPage(pageName) {
     colorsTabActive = (pageName === "colors");
     if (colorsTabActive && typeof colorsInitialized !== "undefined" && !colorsInitialized) {
       colorsInitialized = true;
-      announceTarget(bubbleColors.find((c) => c.name === "Green"));
+      announceTarget(getActiveColors()[0]);
     }
   }
 }
@@ -1486,6 +1548,12 @@ renderSongs();
    Bubbles spawn continuously and float upward. Tapping the color that
    was called out fills a star (celebration only, no real "score" or
    penalty); tapping any other color just pops harmlessly.
+
+   Difficulty is adjustable across 10 levels (1 = easiest, 10 = hardest).
+   Higher levels: bubbles are smaller, float faster, spawn more often,
+   include more colors in the mix, and the target color shows up less
+   predictably. All levels stay "no fail" — difficulty only affects
+   pacing/challenge, never penalizes a wrong tap.
    ===================================================================== */
 const bubbleColors = [
   { name: "Red",    bubble: "#ff3b3b", text: "#d10000" },
@@ -1497,20 +1565,84 @@ const bubbleColors = [
   { name: "Pink",   bubble: "#ff2d95", text: "#c2185b" }
 ];
 
+const bubbleShapes = ["circle", "square", "rectangle", "triangle", "diamond", "heart"];
+
+// One row of settings per level. sizeMin/sizeMax = bubble diameter in px,
+// floatMin/floatMax = seconds to float from bottom to top (lower = faster),
+// spawnInterval = ms between new bubbles (lower = more bubbles on screen),
+// targetBias = chance any given bubble is the target color (lower = rarer),
+// colorCount = how many colors (from the list above, in order) are in play.
+const bubbleLevels = [
+  { spawnInterval: 1500, sizeMin: 95, sizeMax: 145, floatMin: 12, floatMax: 16, targetBias: 0.55, colorCount: 3 },
+  { spawnInterval: 1400, sizeMin: 90, sizeMax: 138, floatMin: 10, floatMax: 14, targetBias: 0.50, colorCount: 3 },
+  { spawnInterval: 1300, sizeMin: 85, sizeMax: 130, floatMin: 9,  floatMax: 12, targetBias: 0.46, colorCount: 4 },
+  { spawnInterval: 1200, sizeMin: 80, sizeMax: 122, floatMin: 8,  floatMax: 11, targetBias: 0.42, colorCount: 4 },
+  { spawnInterval: 1100, sizeMin: 75, sizeMax: 115, floatMin: 7,  floatMax: 10, targetBias: 0.38, colorCount: 5 },
+  { spawnInterval: 1000, sizeMin: 72, sizeMax: 110, floatMin: 6,  floatMax: 9,  targetBias: 0.34, colorCount: 5 },
+  { spawnInterval: 900,  sizeMin: 68, sizeMax: 105, floatMin: 5.5,floatMax: 8,  targetBias: 0.30, colorCount: 6 },
+  { spawnInterval: 850,  sizeMin: 64, sizeMax: 100, floatMin: 5,  floatMax: 7,  targetBias: 0.26, colorCount: 6 },
+  { spawnInterval: 800,  sizeMin: 60, sizeMax: 95,  floatMin: 4.5,floatMax: 6.5,targetBias: 0.22, colorCount: 7 },
+  { spawnInterval: 700,  sizeMin: 56, sizeMax: 90,  floatMin: 4,  floatMax: 6,  targetBias: 0.18, colorCount: 7 }
+];
+
 const COLOR_STARS_TO_FILL = 5;
 let colorStarsCollected = 0;
 let currentTargetColor = null;
 let colorsTabActive = false;   // only spawn bubbles while this tab is visible
 let colorsInitialized = false; // ensures the first announcement only happens once, from a real click
+let currentBubbleLevel = 1;    // 1 (easiest) to 10 (hardest), manually adjustable
+let bubbleSpawnIntervalId = null;
 
 const colorStarRow = document.getElementById("colorStarRow");
 const colorPromptBanner = document.getElementById("colorPromptBanner");
+const levelSelector = document.getElementById("levelSelector");
 const bubbleArea = document.getElementById("bubbleArea");
 
 function renderColorStars() {
   let stars = "";
   for (let i = 0; i < COLOR_STARS_TO_FILL; i++) stars += i < colorStarsCollected ? "⭐" : "☆";
   colorStarRow.textContent = stars;
+}
+
+function getLevelConfig() {
+  return bubbleLevels[currentBubbleLevel - 1];
+}
+
+// The colors "in play" at the current level (lower levels use fewer,
+// easier-to-tell-apart colors; higher levels unlock the full palette)
+function getActiveColors() {
+  return bubbleColors.slice(0, getLevelConfig().colorCount);
+}
+
+function renderLevelButtons() {
+  levelSelector.innerHTML = "";
+  for (let level = 1; level <= 10; level++) {
+    const btn = document.createElement("button");
+    btn.className = "level-btn" + (level === currentBubbleLevel ? " active" : "");
+    btn.textContent = level;
+    btn.addEventListener("click", () => setBubbleLevel(level));
+    levelSelector.appendChild(btn);
+  }
+}
+
+function setBubbleLevel(level) {
+  currentBubbleLevel = level;
+  renderLevelButtons();
+
+  // Full restart on every level change — this clears out any bubbles
+  // still floating at the OLD speed, so the new level's pace takes
+  // effect immediately instead of only applying to future spawns.
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  bubbleArea.innerHTML = "";
+  colorStarsCollected = 0;
+  renderColorStars();
+  startBubbleSpawning();
+  pickNewTarget();
+}
+
+function startBubbleSpawning() {
+  if (bubbleSpawnIntervalId) clearInterval(bubbleSpawnIntervalId);
+  bubbleSpawnIntervalId = setInterval(spawnBubble, getLevelConfig().spawnInterval);
 }
 
 function announceTarget(color) {
@@ -1528,9 +1660,10 @@ function announceTarget(color) {
 }
 
 function pickNewTarget() {
-  let next = bubbleColors[Math.floor(Math.random() * bubbleColors.length)];
-  while (currentTargetColor && next.name === currentTargetColor.name) {
-    next = bubbleColors[Math.floor(Math.random() * bubbleColors.length)];
+  const active = getActiveColors();
+  let next = active[Math.floor(Math.random() * active.length)];
+  while (currentTargetColor && next.name === currentTargetColor.name && active.length > 1) {
+    next = active[Math.floor(Math.random() * active.length)];
   }
   announceTarget(next);
 }
@@ -1562,26 +1695,32 @@ function launchBubbleParticles(x, y, hex) {
 function spawnBubble(forcedColor) {
   if (!colorsTabActive) return; // don't spawn while the tab isn't visible
 
+  const config = getLevelConfig();
+  const activeColors = getActiveColors();
+
   let color;
   if (forcedColor) {
     color = forcedColor;
-  } else if (currentTargetColor && Math.random() < 0.4) {
-    // Bias: 40% chance any given bubble is the target color, so the child
-    // doesn't have to wait long between chances to pop the right one.
+  } else if (currentTargetColor && Math.random() < config.targetBias) {
+    // Bias: at easier levels the target color shows up often; at harder
+    // levels it's rarer, so the child has to look more carefully.
     color = currentTargetColor;
   } else {
-    color = bubbleColors[Math.floor(Math.random() * bubbleColors.length)];
+    color = activeColors[Math.floor(Math.random() * activeColors.length)];
   }
 
-  const size = 60 + Math.random() * 50;
+  const shape = bubbleShapes[Math.floor(Math.random() * bubbleShapes.length)];
+  const size = config.sizeMin + Math.random() * (config.sizeMax - config.sizeMin);
+
   const bubble = document.createElement("div");
-  bubble.className = "bubble";
+  bubble.className = "bubble shape-" + shape;
   bubble.style.width = size + "px";
-  bubble.style.height = size + "px";
+  bubble.style.height = (shape === "rectangle" ? size * 0.7 : size) + "px";
   bubble.style.left = Math.random() * 85 + "%";
-  bubble.style.background = "radial-gradient(circle at 30% 30%, #ffffffcc, " + color.bubble + ")";
+  bubble.style.setProperty("--bubble-hex", color.bubble); // used by the heart shape, and as the fill below
+  bubble.style.background = "var(--bubble-hex)"; // flat, fully consistent color across every bubble/shape
   bubble.style.setProperty("--driftX", (Math.random() * 80 - 40) + "px");
-  bubble.style.animationDuration = (13 + Math.random() * 6) + "s"; // slow, gentle float
+  bubble.style.animationDuration = (config.floatMin + Math.random() * (config.floatMax - config.floatMin)) + "s";
 
   bubble.addEventListener("animationend", () => bubble.remove()); // drifts away harmlessly if never tapped
   bubble.addEventListener("click", () => handleBubblePop(bubble, color));
@@ -1618,8 +1757,6 @@ function handleBubblePop(bubble, color) {
   }
 }
 
-setInterval(spawnBubble, 1400); // spawns continuously; spawnBubble() itself checks colorsTabActive
-
 document.getElementById("colorRestartBtn").addEventListener("click", () => {
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   bubbleArea.innerHTML = "";
@@ -1629,6 +1766,8 @@ document.getElementById("colorRestartBtn").addEventListener("click", () => {
 });
 
 renderColorStars();
+renderLevelButtons();
+startBubbleSpawning();
 
 /* =====================================================================
    PAGE 7: COLOR MIXING LAB
