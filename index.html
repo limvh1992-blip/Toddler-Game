@@ -550,781 +550,359 @@
   <!-- ============================================
        PAGE 3: QUIZ
        ============================================ -->
-  <div id="page-quiz" class="page">
-    <h1>Learning Quiz! 🎯</h1>
-    <div id="starRow"></div>
-    <div id="quizPromptBanner" class="prompt-banner">&nbsp;</div>
-    <div id="objectDisplayQuiz"></div>
-    <div id="listenWrap">
-      <button id="listenBtn">🔊 Hear the Number</button>
-    </div>
-    <div id="answerGrid"></div>
-    <div class="restart-wrap">
-      <button id="quizRestartBtn" class="restart-btn">🔄 Start Over</button>
-    </div>
-  </div>
-
-  <!-- ============================================
-       PAGE 4: LETTERS
-       ============================================ -->
-  <div id="page-letters" class="page">
-    <h1>Learn Letters! 🔤</h1>
-    <div id="letterNameBanner" class="name-banner">&nbsp;</div>
-    <div id="objectDisplayLetters"></div>
-    <div id="letterGrid"></div>
-    <div class="restart-wrap">
-      <button id="letterRestartBtn" class="restart-btn">🔄 Start Over</button>
-    </div>
-  </div>
-
-  <!-- ============================================
-       PAGE 5: SING-ALONG SONGS
-       Traditional public-domain nursery rhymes only — melodies are
-       synthesized fresh with the Web Audio API (not recordings),
-       and lyrics are the classic, centuries-old public domain words.
-       ============================================ -->
-  <div id="page-songs" class="page">
-    <h1>Sing Along! 🎵</h1>
-    <div id="songGrid"></div>
-    <div id="songPlayer">
-      <div id="songLyricLine">&nbsp;</div>
-      <div id="songControls">
-        <button id="songReplayBtn" class="song-control-btn">🔁 Sing Again</button>
-        <button id="songBackBtn" class="song-control-btn">⬅ Back to Songs</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ============================================
-       PAGE 6: COLORS (Bubble Pop)
-       Colorful bubbles float up slowly and pop with a burst of
-       particles when tapped. Popping the color that's called out
-       fills a star; popping any other color is still fun and
-       harmless — no penalty, no timer, no failing.
-       ============================================ -->
-  <div id="page-colors" class="page">
-    <h1>Bubble Pop! 🎈</h1>
-    <div id="colorStarRow"></div>
-    <div id="colorPromptBanner">&nbsp;</div>
-    <div id="levelSelectorLabel">Level:</div>
-    <div id="levelSelector"></div>
-    <div id="bubbleArea"></div>
-    <div class="restart-wrap">
-      <button id="colorRestartBtn" class="restart-btn">🔄 Start Over</button>
-    </div>
-  </div>
-
-  <!-- ============================================
-       PAGE 7: COLOR MIXING LAB
-       Tap two colors -> they swirl together in the bowl and reveal
-       a new mixed color, with a sound and a spoken result.
-       ============================================ -->
-  <div id="page-mixing" class="page">
-    <h1>Color Mixing Lab! 🎨</h1>
-    <div id="mixBanner" class="name-banner">&nbsp;</div>
-    <div id="selectedSlots">
-      <div class="mix-slot" id="mixSlot1"></div>
-      <span class="mix-plus">+</span>
-      <div class="mix-slot" id="mixSlot2"></div>
-      <span class="mix-equals">=</span>
-      <div id="mixBowl">🎨</div>
-    </div>
-    <div id="mixPalette"></div>
-    <div class="restart-wrap">
-      <button id="mixRestartBtn" class="restart-btn">🔄 Start Over</button>
-    </div>
-  </div>
-
-<script>
-/* =====================================================================
-   TAB SWITCHING
-   Shows one page at a time and stops any speech/effects from the
-   previous page so nothing overlaps confusingly.
+  /* =====================================================================
+   PAGE 3: QUIZ — letters & numbers first, animals as support,
+   with error memory. Wrapped so names stay local to this page.
    ===================================================================== */
-function showPage(pageName) {
-  document.querySelectorAll(".page").forEach(el => el.classList.remove("active"));
-  document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
-  document.getElementById("page-" + pageName).classList.add("active");
-  document.getElementById("tab" + pageName.charAt(0).toUpperCase() + pageName.slice(1)).classList.add("active");
+(function initQuizPage() {
+  const MIN_NUM = 1;
+  const MAX_NUM = 10;
+  const STARS_TO_FILL = 5;
+  const WEAK_BIAS = 0.35;
 
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-  if (typeof songPlaybackId !== "undefined") songPlaybackId++; // stop any song mid-playback
+  let starsCollected = 0;
+  let currentQuestion = null;
+  let lastQuestionId = null;
+  let locked = false;
+  let nextTimer = null;
+  let celebrateTimer = null;
 
-  // Bubbles only spawn while the Colors tab is actually visible, and the
-  // very first "Pop the green bubble!" announcement is spoken here (inside
-  // this click-triggered function) rather than at page load, since browsers
-  // require a real user action before they'll allow speech to play.
-  if (typeof colorsTabActive !== "undefined") {
-    colorsTabActive = (pageName === "colors");
-    if (colorsTabActive && typeof colorsInitialized !== "undefined" && !colorsInitialized) {
-      colorsInitialized = true;
-      announceTarget(getActiveColors()[0]);
+  const quizMemory = { weak: {} };
+
+  try {
+    const saved = JSON.parse(localStorage.getItem("toddlerQuizWeak") || "{}");
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+      quizMemory.weak = saved;
     }
+  } catch (e) {}
+
+  function saveMemory() {
+    try {
+      localStorage.setItem("toddlerQuizWeak", JSON.stringify(quizMemory.weak));
+    } catch (e) {}
   }
-}
 
-/* =====================================================================
-   SHARED AUDIO SETUP — one AudioContext for the whole page, used by
-   all three games. Built with the Web Audio API so there are no
-   external sound files/links and everything works offline.
-   ===================================================================== */
-let audioCtx = null;
-function getAudioContext() {
-  if (!audioCtx) {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  function recordError(kind, key) {
+    const id = kind + ":" + key;
+    quizMemory.weak[id] = Math.min((quizMemory.weak[id] || 0) + 2, 6);
+    saveMemory();
   }
-  if (audioCtx.state === "suspended") audioCtx.resume();
-  return audioCtx;
-}
 
-function createNoiseBuffer(ctx, duration) {
-  const bufferSize = Math.floor(ctx.sampleRate * duration);
-  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-  return buffer;
-}
-
-function playTone(ctx, { startFreq, endFreq, duration, type = "sine", startTime = 0, volume = 0.3 }) {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(startFreq, ctx.currentTime + startTime);
-  osc.frequency.exponentialRampToValueAtTime(Math.max(endFreq, 1), ctx.currentTime + startTime + duration);
-  gain.gain.setValueAtTime(volume, ctx.currentTime + startTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startTime + duration);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(ctx.currentTime + startTime);
-  osc.stop(ctx.currentTime + startTime + duration);
-}
-
-function playNoiseBurst(ctx, { duration, filterFreq, filterType = "bandpass", startTime = 0, volume = 0.4 }) {
-  const noise = ctx.createBufferSource();
-  noise.buffer = createNoiseBuffer(ctx, duration);
-  const filter = ctx.createBiquadFilter();
-  filter.type = filterType;
-  filter.frequency.value = filterFreq;
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(volume, ctx.currentTime + startTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startTime + duration);
-  noise.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-  noise.start(ctx.currentTime + startTime);
-  noise.stop(ctx.currentTime + startTime + duration);
-}
-
-// A bright, cheerful "pop" click — used when objects appear (counting & quiz)
-function playClick(pitch = 700) {
-  const ctx = getAudioContext();
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = "triangle";
-  osc.frequency.value = pitch;
-  gain.gain.setValueAtTime(0.25, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start();
-  osc.stop(ctx.currentTime + 0.18);
-}
-
-// Cheerful ascending tune for the Animals page Surprise button
-function playCheer() {
-  const ctx = getAudioContext();
-  [523, 587, 659, 784, 880].forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.value = freq;
-    const startTime = ctx.currentTime + i * 0.12;
-    gain.gain.setValueAtTime(0.25, startTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.3);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(startTime);
-    osc.stop(startTime + 0.3);
-  });
-}
-
-// "Ta-da!" chime played at the end of a counting round
-function playTaDa() {
-  const ctx = getAudioContext();
-  [523, 659, 784].forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.value = freq;
-    const startTime = ctx.currentTime + i * 0.12;
-    gain.gain.setValueAtTime(0.25, startTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.25);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(startTime);
-    osc.stop(startTime + 0.25);
-  });
-}
-
-// Cheerful, bouncy fanfare for a correct quiz answer
-function playCorrectChime() {
-  const ctx = getAudioContext();
-  [523, 659, 784, 1046, 784, 1046].forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.value = freq;
-    const startTime = ctx.currentTime + i * 0.09;
-    gain.gain.setValueAtTime(0.28, startTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.22);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(startTime);
-    osc.stop(startTime + 0.22);
-  });
-}
-
-// Playful, encouraging "try again" double-boop (never sad/harsh)
-function playTryAgainTone() {
-  const ctx = getAudioContext();
-  [440, 494].forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = freq;
-    const startTime = ctx.currentTime + i * 0.14;
-    gain.gain.setValueAtTime(0.2, startTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.18);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(startTime);
-    osc.stop(startTime + 0.18);
-  });
-}
-
-// Speaks any text using the browser's built-in text-to-speech.
-// Pass an onDone callback to run something once speech finishes.
-function speak(text, options = {}) {
-  const { rate = 0.75, pitch = 1.2, onDone } = options;
-  if (!("speechSynthesis" in window)) {
-    if (onDone) onDone();
-    return;
+  function recordSuccess(kind, key) {
+    const id = kind + ":" + key;
+    if (!quizMemory.weak[id]) return;
+    quizMemory.weak[id]--;
+    if (quizMemory.weak[id] <= 0) delete quizMemory.weak[id];
+    saveMemory();
   }
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.rate = rate;
-  utterance.pitch = pitch;
-  if (onDone) {
-    utterance.onend = onDone;
-    utterance.onerror = onDone;
+
+  function dropWeak(kind, key) {
+    delete quizMemory.weak[kind + ":" + key];
+    saveMemory();
   }
-  window.speechSynthesis.speak(utterance);
-}
 
-/* =====================================================================
-   SHARED DATA — used by the Counting and Quiz pages
-   ===================================================================== */
-const numberWords = [
-  "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
-  "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen",
-  "Eighteen", "Nineteen", "Twenty"
-];
-const objectEmojis = ["⭐", "🍎", "🎈", "🐟", "🦋", "🌸", "🍓", "🍪"];
-
-/* =====================================================================
-   ANIMAL SOUND LIBRARY — stylized, cartoon-ish versions of real
-   animal sounds, built from tones + noise (no external audio files).
-   ===================================================================== */
-const animalSounds = {
-  bark(ctx) {
-    playNoiseBurst(ctx, { duration: 0.12, filterFreq: 600, startTime: 0 });
-    playTone(ctx, { startFreq: 300, endFreq: 150, duration: 0.12, type: "square", startTime: 0, volume: 0.25 });
-    playNoiseBurst(ctx, { duration: 0.1, filterFreq: 550, startTime: 0.22 });
-    playTone(ctx, { startFreq: 280, endFreq: 140, duration: 0.1, type: "square", startTime: 0.22, volume: 0.2 });
-  },
-  meow(ctx) {
-    playTone(ctx, { startFreq: 500, endFreq: 800, duration: 0.18, type: "sawtooth", startTime: 0, volume: 0.25 });
-    playTone(ctx, { startFreq: 800, endFreq: 400, duration: 0.25, type: "sawtooth", startTime: 0.18, volume: 0.22 });
-  },
-  moo(ctx) {
-    playTone(ctx, { startFreq: 150, endFreq: 100, duration: 0.7, type: "sawtooth", volume: 0.3 });
-  },
-  quack(ctx) {
-    for (let i = 0; i < 3; i++) {
-      playTone(ctx, { startFreq: 350, endFreq: 250, duration: 0.1, type: "square", startTime: i * 0.13, volume: 0.22 });
-    }
-  },
-  oink(ctx) {
-    playTone(ctx, { startFreq: 250, endFreq: 400, duration: 0.14, type: "sawtooth", startTime: 0, volume: 0.25 });
-    playTone(ctx, { startFreq: 220, endFreq: 380, duration: 0.14, type: "sawtooth", startTime: 0.18, volume: 0.25 });
-  },
-  roar(ctx) {
-    playNoiseBurst(ctx, { duration: 0.6, filterFreq: 200, filterType: "lowpass", volume: 0.35 });
-    playTone(ctx, { startFreq: 100, endFreq: 70, duration: 0.6, type: "sawtooth", volume: 0.2 });
-  },
-  neigh(ctx) {
-    playTone(ctx, { startFreq: 300, endFreq: 700, duration: 0.15, type: "sawtooth", startTime: 0, volume: 0.25 });
-    playTone(ctx, { startFreq: 700, endFreq: 300, duration: 0.4, type: "sawtooth", startTime: 0.15, volume: 0.22 });
-  },
-  baa(ctx) {
-    playTone(ctx, { startFreq: 300, endFreq: 380, duration: 0.2, type: "triangle", startTime: 0, volume: 0.25 });
-    playTone(ctx, { startFreq: 380, endFreq: 280, duration: 0.3, type: "triangle", startTime: 0.2, volume: 0.22 });
-  },
-  hoot(ctx) {
-    playTone(ctx, { startFreq: 260, endFreq: 220, duration: 0.25, type: "sine", startTime: 0, volume: 0.3 });
-    playTone(ctx, { startFreq: 260, endFreq: 220, duration: 0.25, type: "sine", startTime: 0.35, volume: 0.3 });
-  },
-  trumpet(ctx) {
-    playTone(ctx, { startFreq: 200, endFreq: 700, duration: 0.3, type: "sawtooth", startTime: 0, volume: 0.28 });
-    playTone(ctx, { startFreq: 700, endFreq: 500, duration: 0.3, type: "sawtooth", startTime: 0.3, volume: 0.25 });
-  },
-  ribbit(ctx) {
-    playNoiseBurst(ctx, { duration: 0.1, filterFreq: 300, startTime: 0, volume: 0.3 });
-    playTone(ctx, { startFreq: 200, endFreq: 120, duration: 0.15, type: "square", startTime: 0.05, volume: 0.2 });
-  },
-  tweet(ctx) {
-    playTone(ctx, { startFreq: 900, endFreq: 1300, duration: 0.08, type: "sine", startTime: 0, volume: 0.25 });
-    playTone(ctx, { startFreq: 1300, endFreq: 1000, duration: 0.08, type: "sine", startTime: 0.12, volume: 0.25 });
-  },
-  buzz(ctx) {
-    playTone(ctx, { startFreq: 250, endFreq: 260, duration: 0.5, type: "sawtooth", volume: 0.15 });
-  },
-  ooh(ctx) {
-    playTone(ctx, { startFreq: 400, endFreq: 300, duration: 0.15, type: "sine", startTime: 0, volume: 0.25 });
-    playTone(ctx, { startFreq: 400, endFreq: 300, duration: 0.15, type: "sine", startTime: 0.2, volume: 0.25 });
-  },
-  crow(ctx) {
-    playTone(ctx, { startFreq: 400, endFreq: 900, duration: 0.25, type: "sawtooth", startTime: 0, volume: 0.28 });
-    playTone(ctx, { startFreq: 900, endFreq: 600, duration: 0.35, type: "sawtooth", startTime: 0.25, volume: 0.22 });
-  },
-  howl(ctx) {
-    playTone(ctx, { startFreq: 300, endFreq: 600, duration: 0.4, type: "sawtooth", startTime: 0, volume: 0.22 });
-    playTone(ctx, { startFreq: 600, endFreq: 350, duration: 0.5, type: "sawtooth", startTime: 0.4, volume: 0.2 });
-  },
-  growl(ctx) {
-    playNoiseBurst(ctx, { duration: 0.5, filterFreq: 150, filterType: "lowpass", volume: 0.3 });
-    playTone(ctx, { startFreq: 90, endFreq: 70, duration: 0.5, type: "sawtooth", volume: 0.2 });
-  },
-  hiss(ctx) {
-    playNoiseBurst(ctx, { duration: 0.5, filterFreq: 3000, filterType: "highpass", volume: 0.2 });
-  },
-  grunt(ctx) {
-    playNoiseBurst(ctx, { duration: 0.15, filterFreq: 250, volume: 0.25 });
-    playTone(ctx, { startFreq: 150, endFreq: 100, duration: 0.15, type: "sine", volume: 0.2 });
-  },
-  squeak(ctx) {
-    playTone(ctx, { startFreq: 700, endFreq: 1100, duration: 0.12, type: "sine", volume: 0.2 });
-  }
-};
-function playAnimalSound(soundKey) {
-  const fn = animalSounds[soundKey];
-  if (fn) fn(getAudioContext());
-}
-
-/* =====================================================================
-   PAGE 1: ANIMALS
-   ===================================================================== */
-const animalPool = [
-  { emoji: "🐶", name: "Dog",      sound: "bark"    },
-  { emoji: "🐱", name: "Cat",      sound: "meow"    },
-  { emoji: "🐮", name: "Cow",      sound: "moo"     },
-  { emoji: "🦆", name: "Duck",     sound: "quack"   },
-  { emoji: "🐷", name: "Pig",      sound: "oink"    },
-  { emoji: "🦁", name: "Lion",     sound: "roar"    },
-  { emoji: "🐴", name: "Horse",    sound: "neigh"   },
-  { emoji: "🐑", name: "Sheep",    sound: "baa"     },
-  { emoji: "🦉", name: "Owl",      sound: "hoot"    },
-  { emoji: "🐘", name: "Elephant", sound: "trumpet" },
-  { emoji: "🐸", name: "Frog",     sound: "ribbit"  },
-  { emoji: "🐤", name: "Chick",    sound: "tweet"   },
-  { emoji: "🐝", name: "Bee",      sound: "buzz"    },
-  { emoji: "🐵", name: "Monkey",   sound: "ooh"     },
-  { emoji: "🐔", name: "Rooster",  sound: "crow"    },
-  { emoji: "🐺", name: "Wolf",     sound: "howl"    },
-  { emoji: "🐻", name: "Bear",     sound: "growl"   },
-  { emoji: "🐍", name: "Snake",    sound: "hiss"    },
-  { emoji: "🐼", name: "Panda",    sound: "grunt"   },
-  { emoji: "🐰", name: "Bunny",    sound: "squeak"  }
-];
-const ANIMALS_SHOWN = 9;
-
-/* Letter data is placed here (rather than down in the Letters page section)
-   because the Quiz page's first question can randomly be a letter question,
-   and that happens immediately on page load — so this needs to already
-   exist by then. */
-const letterData = [
-  { letter: "A", word: "Apple",      emoji: "🍎" },
-  { letter: "B", word: "Ball",       emoji: "⚽" },
-  { letter: "C", word: "Cat",        emoji: "🐱" },
-  { letter: "D", word: "Dog",        emoji: "🐶" },
-  { letter: "E", word: "Elephant",   emoji: "🐘" },
-  { letter: "F", word: "Fish",       emoji: "🐟" },
-  { letter: "G", word: "Grapes",     emoji: "🍇" },
-  { letter: "H", word: "Hat",        emoji: "🎩" },
-  { letter: "I", word: "Ice Cream",  emoji: "🍦" },
-  { letter: "J", word: "Juice",      emoji: "🧃" },
-  { letter: "K", word: "Kite",       emoji: "🪁" },
-  { letter: "L", word: "Lion",       emoji: "🦁" },
-  { letter: "M", word: "Moon",       emoji: "🌙" },
-  { letter: "N", word: "Nest",       emoji: "🪹" },
-  { letter: "O", word: "Orange",     emoji: "🍊" },
-  { letter: "P", word: "Pig",        emoji: "🐷" },
-  { letter: "Q", word: "Queen",      emoji: "👑" },
-  { letter: "R", word: "Rainbow",    emoji: "🌈" },
-  { letter: "S", word: "Sun",        emoji: "☀️" },
-  { letter: "T", word: "Tree",       emoji: "🌳" },
-  { letter: "U", word: "Umbrella",   emoji: "☂️" },
-  { letter: "V", word: "Violin",     emoji: "🎻" },
-  { letter: "W", word: "Watermelon", emoji: "🍉" },
-  { letter: "X", word: "X-ray",      emoji: "🩻" },
-  { letter: "Y", word: "Yo-yo",      emoji: "🪀" },
-  { letter: "Z", word: "Zebra",      emoji: "🦓" }
-];
-
-function shuffleArray(array) {
-  const copy = [...array];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-const animalNameBanner = document.getElementById("animalNameBanner");
-const animalGrid = document.getElementById("animalGrid");
-
-function renderAnimals() {
-  const chosen = shuffleArray(animalPool).slice(0, ANIMALS_SHOWN);
-  animalGrid.innerHTML = "";
-  chosen.forEach((animal, index) => {
-    const btn = document.createElement("button");
-    btn.className = "animal-btn color-" + (index % 6);
-    btn.textContent = animal.emoji;
-    btn.addEventListener("click", () => {
-      playAnimalSound(animal.sound);
-      speak(animal.name, { rate: 0.85, pitch: 1.3 });
-      btn.classList.remove("bounce");
-      void btn.offsetWidth;
-      btn.classList.add("bounce");
-      animalNameBanner.textContent = animal.name + " " + animal.emoji;
-      animalNameBanner.classList.remove("pop");
-      void animalNameBanner.offsetWidth;
-      animalNameBanner.classList.add("pop");
-    });
-    animalGrid.appendChild(btn);
-  });
-}
-renderAnimals();
-
-document.getElementById("refreshBtn").addEventListener("click", () => {
-  renderAnimals();
-  animalNameBanner.textContent = "🔀 New friends!";
-  animalNameBanner.classList.remove("pop");
-  void animalNameBanner.offsetWidth;
-  animalNameBanner.classList.add("pop");
-  playAnimalSound("tweet");
-});
-
-const confettiColors = ["#ff8bd0", "#ffd166", "#8be9ff", "#a0ffb0", "#c9a0ff", "#ffb17a"];
-function launchConfetti(amount = 60) {
-  for (let i = 0; i < amount; i++) {
-    const piece = document.createElement("div");
-    piece.className = "confetti-piece";
-    piece.style.left = Math.random() * 100 + "vw";
-    piece.style.background = confettiColors[Math.floor(Math.random() * confettiColors.length)];
-    piece.style.animationDuration = 2 + Math.random() * 2 + "s";
-    if (Math.random() > 0.5) piece.style.borderRadius = "50%";
-    document.body.appendChild(piece);
-    piece.addEventListener("animationend", () => piece.remove());
-  }
-}
-function launchBubbles(amount = 20) {
-  for (let i = 0; i < amount; i++) {
-    const bubble = document.createElement("div");
-    bubble.className = "bubble-piece";
-    const size = 20 + Math.random() * 50;
-    bubble.style.width = size + "px";
-    bubble.style.height = size + "px";
-    bubble.style.left = Math.random() * 100 + "vw";
-    bubble.style.background = "rgba(150, 220, 255, 0.35)";
-    bubble.style.setProperty("--drift", (Math.random() * 100 - 50) + "px");
-    bubble.style.animationDuration = 3 + Math.random() * 3 + "s";
-    document.body.appendChild(bubble);
-    bubble.addEventListener("animationend", () => bubble.remove());
-  }
-}
-document.getElementById("surpriseBtn").addEventListener("click", () => {
-  playCheer();
-  launchConfetti(60);
-  launchBubbles(20);
-  animalNameBanner.textContent = "🎉 Yay! 🎉";
-  animalNameBanner.classList.remove("pop");
-  void animalNameBanner.offsetWidth;
-  animalNameBanner.classList.add("pop");
-});
-document.getElementById("animalRestartBtn").addEventListener("click", () => {
-  animalNameBanner.textContent = "\u00A0";
-  animalNameBanner.classList.remove("pop");
-  document.querySelectorAll(".confetti-piece, .bubble-piece").forEach(el => el.remove());
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-  renderAnimals();
-});
-
-/* =====================================================================
-   PAGE 2: COUNTING
-   ===================================================================== */
-const countNameBanner = document.getElementById("countNameBanner");
-const objectDisplayCount = document.getElementById("objectDisplayCount");
-const numberGrid = document.getElementById("numberGrid");
-
-function renderNumbers() {
-  numberGrid.innerHTML = "";
-  for (let n = 1; n <= 20; n++) {
-    const btn = document.createElement("button");
-    btn.className = "number-btn color-" + (n % 6);
-    btn.textContent = n;
-    btn.addEventListener("click", () => handleNumberTap(n, btn));
-    numberGrid.appendChild(btn);
-  }
-}
-
-function handleNumberTap(n, btn) {
-  btn.classList.remove("bounce");
-  void btn.offsetWidth;
-  btn.classList.add("bounce");
-
-  countNameBanner.textContent = n + " " + numberWords[n];
-  countNameBanner.classList.remove("pop");
-  void countNameBanner.offsetWidth;
-  countNameBanner.classList.add("pop");
-
-  objectDisplayCount.innerHTML = "";
-  const emoji = objectEmojis[Math.floor(Math.random() * objectEmojis.length)];
-
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-
-  // Pop the object in first, THEN say its number — so the first
-  // object appears, THEN "one" is heard, THEN the second object
-  // appears, THEN "two" is heard, and so on.
-  function countStep(i) {
-    if (i > n) {
-      playTaDa();
-      speak("That's " + numberWords[n].toLowerCase() + "!", { rate: 0.5 });
-      return;
-    }
-    const word = numberWords[i];
-    const obj = document.createElement("span");
-    obj.className = "pop-object";
-    obj.textContent = emoji;
-    objectDisplayCount.appendChild(obj);
-    playClick(600 + i * 10);
-
-    speak(word, { rate: 0.5 });
-
-    const minSpeakTime = Math.max(1200, word.length * 190);
-    setTimeout(() => countStep(i + 1), minSpeakTime + 500);
-  }
-  countStep(1);
-}
-renderNumbers();
-
-document.getElementById("countRestartBtn").addEventListener("click", () => {
-  countNameBanner.textContent = "\u00A0";
-  countNameBanner.classList.remove("pop");
-  objectDisplayCount.innerHTML = "";
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-});
-
-/* =====================================================================
-   PAGE 3: QUIZ
-   Mixes three kinds of questions, picked randomly each round:
-     - numbers (see objects / hear a number spoken)
-     - letters (see a letter / hear a letter spoken)
-     - animals (hear an animal's sound / hear its name spoken)
-   ===================================================================== */
-const MIN_NUM = 1;
-const MAX_NUM = 10;
-const STARS_TO_FILL = 5;
-let starsCollected = 0;
-
-// Describes the currently active question so handleQuizAnswer() and the
-// listen button know what to check against and what to say.
-let currentQuestion = null;
-
-const starRow = document.getElementById("starRow");
-const quizPromptBanner = document.getElementById("quizPromptBanner");
-const objectDisplayQuiz = document.getElementById("objectDisplayQuiz");
-const listenWrap = document.getElementById("listenWrap");
-const listenBtn = document.getElementById("listenBtn");
-const answerGrid = document.getElementById("answerGrid");
-
-function renderStars() {
-  let stars = "";
-  for (let i = 0; i < STARS_TO_FILL; i++) stars += i < starsCollected ? "⭐" : "☆";
-  starRow.textContent = stars;
-}
-
-// Picks `count` unique items from `pool`, always including `correctItem`,
-// then shuffles the order. `keyFn` turns an item into a comparable value
-// (since letters/animals are objects, not plain numbers).
-function pickChoices(pool, correctItem, count, keyFn) {
-  const chosen = [correctItem];
-  const usedKeys = new Set([keyFn(correctItem)]);
-  while (chosen.length < count) {
-    const candidate = pool[Math.floor(Math.random() * pool.length)];
-    const key = keyFn(candidate);
-    if (!usedKeys.has(key)) {
-      usedKeys.add(key);
-      chosen.push(candidate);
-    }
-  }
-  return chosen.sort(() => Math.random() - 0.5);
-}
-
-/* ---- Question builders — each returns a currentQuestion object ---- */
-
-function buildNumberQuestion() {
-  const correct = Math.floor(Math.random() * (MAX_NUM - MIN_NUM + 1)) + MIN_NUM;
-  const mode = Math.random() < 0.5 ? "see" : "hear";
-  const numberPool = [];
-  for (let i = MIN_NUM; i <= MAX_NUM; i++) numberPool.push(i);
-  const choices = pickChoices(numberPool, correct, 4, (n) => n);
-
-  return {
-    kind: "number",
-    mode,
-    correctKey: correct,
-    choiceLabels: choices.map((n) => ({ key: n, label: String(n) })),
-    renderSeePrompt() {
-      quizPromptBanner.textContent = "How many do you see?";
-      const emoji = objectEmojis[Math.floor(Math.random() * objectEmojis.length)];
-      for (let i = 0; i < correct; i++) {
-        const obj = document.createElement("span");
-        obj.className = "pop-object";
-        obj.textContent = emoji;
-        obj.style.animationDelay = (i * 0.08) + "s";
-        objectDisplayQuiz.appendChild(obj);
+  function pickWeakItem() {
+    const entries = Object.entries(quizMemory.weak);
+    if (entries.length === 0) return null;
+    let total = 0;
+    for (const [, count] of entries) total += count;
+    let r = Math.random() * total;
+    for (const [id, count] of entries) {
+      r -= count;
+      if (r <= 0) {
+        const sep = id.indexOf(":");
+        return { kind: id.slice(0, sep), key: id.slice(sep + 1) };
       }
-    },
-    listenLabel: "🔊 Hear the Number",
-    listenAgainLabel: "🔊 Hear it again",
-    hearPrompt: "Tap the button to hear a number!",
-    afterHearPrompt: "Tap the number you heard!",
-    playListenSound() { speak(numberWords[correct], { rate: 0.6 }); },
-    correctSpokenText: "Yes! " + numberWords[correct] + "!"
-  };
-}
+    }
+    return null;
+  }
 
-function buildLetterQuestion() {
-  const correctItem = letterData[Math.floor(Math.random() * letterData.length)];
-  const choices = pickChoices(letterData, correctItem, 4, (item) => item.letter);
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
 
-  return {
-    kind: "letter",
-    mode: "hear",
-    correctKey: correctItem.letter,
-    choiceLabels: choices.map((item) => ({ key: item.letter, label: item.letter })),
-    // Letters only ask "tap the letter you heard" — no visual "see" round
-    renderSeePrompt() {},
-    listenLabel: "🔊 Hear the Letter",
-    listenAgainLabel: "🔊 Hear it again",
-    hearPrompt: "Tap the button to hear a letter!",
-    afterHearPrompt: "Tap the letter you heard!",
-    playListenSound() { speak(correctItem.letter.toLowerCase(), { rate: 0.5 }); },
-    correctSpokenText: "Yes! " + correctItem.letter.toLowerCase() + "!"
-  };
-}
+  function pickChoices(pool, correctItem, count, keyFn) {
+    const chosen = [correctItem];
+    const used = new Set([keyFn(correctItem)]);
+    let guard = 0;
+    while (chosen.length < count && guard < 40) {
+      const candidate = pool[Math.floor(Math.random() * pool.length)];
+      const key = keyFn(candidate);
+      if (!used.has(key)) {
+        used.add(key);
+        chosen.push(candidate);
+      }
+      guard++;
+    }
+    return shuffle(chosen);
+  }
 
-function buildAnimalQuestion() {
-  const correctItem = animalPool[Math.floor(Math.random() * animalPool.length)];
-  const choices = pickChoices(animalPool, correctItem, 4, (item) => item.emoji);
+  const starRow = document.getElementById("starRow");
+  const quizPromptBanner = document.getElementById("quizPromptBanner");
+  const objectDisplayQuiz = document.getElementById("objectDisplayQuiz");
+  const listenWrap = document.getElementById("listenWrap");
+  const listenBtn = document.getElementById("listenBtn");
+  const answerGrid = document.getElementById("answerGrid");
 
-  return {
-    kind: "animal",
-    mode: "hear",
-    correctKey: correctItem.emoji,
-    choiceLabels: choices.map((item) => ({ key: item.emoji, label: item.emoji })),
-    // Animals only ask "tap the animal you heard" — no visual "see" round
-    renderSeePrompt() {},
-    listenLabel: "🔊 Hear the Name",
-    listenAgainLabel: "🔊 Hear it again",
-    hearPrompt: "Tap the button to hear an animal name!",
-    afterHearPrompt: "Tap the animal you heard!",
-    playListenSound() { speak(correctItem.name, { rate: 0.6 }); },
-    correctSpokenText: "Yes! " + correctItem.name + "!"
-  };
-}
+  function renderStars() {
+    let stars = "";
+    for (let i = 0; i < STARS_TO_FILL; i++) stars += i < starsCollected ? "⭐" : "☆";
+    starRow.textContent = stars;
+  }
 
-function newQuestion() {
-  const builders = [buildNumberQuestion, buildLetterQuestion, buildAnimalQuestion];
-  const build = builders[Math.floor(Math.random() * builders.length)];
-  currentQuestion = build();
+  function buildNumberQuestion(forcedKey) {
+    let correct;
+    if (forcedKey !== undefined) {
+      correct = parseInt(forcedKey, 10);
+      if (!(correct >= MIN_NUM && correct <= MAX_NUM)) {
+        dropWeak("number", forcedKey);
+        return null;
+      }
+    } else {
+      correct = MIN_NUM + Math.floor(Math.random() * (MAX_NUM - MIN_NUM + 1));
+    }
 
-  objectDisplayQuiz.innerHTML = "";
-  answerGrid.innerHTML = "";
+    const animalEmojis = animalPool.map((a) => a.emoji);
+    const emoji = Math.random() < 0.7
+      ? animalEmojis[Math.floor(Math.random() * animalEmojis.length)]
+      : objectEmojis[Math.floor(Math.random() * objectEmojis.length)];
+    const mode = Math.random() < 0.55 ? "see" : "hear";
+    const numberPool = [];
+    for (let i = MIN_NUM; i <= MAX_NUM; i++) numberPool.push(i);
 
-  // Animal questions are always audio-based ("sound"/"name" mode);
-  // number and letter questions can be "see" or "hear".
-  const isSeeMode = currentQuestion.mode === "see";
-
-  if (isSeeMode) {
-    listenWrap.style.display = "none";
-    currentQuestion.renderSeePrompt();
-  } else {
-    listenWrap.style.display = "block";
-    quizPromptBanner.textContent = currentQuestion.hearPrompt;
-    listenBtn.textContent = currentQuestion.listenLabel;
-    listenBtn.onclick = () => {
-      currentQuestion.playListenSound();
-      quizPromptBanner.textContent = currentQuestion.afterHearPrompt;
-      listenBtn.textContent = currentQuestion.listenAgainLabel;
+    return {
+      kind: "number",
+      id: "number:" + correct,
+      memoryKey: correct,
+      mode,
+      correctKey: correct,
+      choiceLabels: pickChoices(numberPool, correct, 4, (n) => n).map((n) => ({
+        key: n,
+        label: String(n),
+      })),
+      renderSeePrompt() {
+        quizPromptBanner.textContent = "How many do you see?";
+        for (let i = 0; i < correct; i++) {
+          const obj = document.createElement("span");
+          obj.className = "pop-object";
+          obj.textContent = emoji;
+          obj.style.animationDelay = i * 0.08 + "s";
+          objectDisplayQuiz.appendChild(obj);
+        }
+      },
+      listenLabel: "🔊 Hear the Number",
+      listenAgainLabel: "🔊 Hear it again",
+      hearPrompt: "Tap the button to hear a number!",
+      afterHearPrompt: "Tap the number you heard!",
+      playListenSound() { speak(numberWords[correct], { rate: 0.55 }); },
+      correctSpokenText: "Yes! " + numberWords[correct] + "!",
     };
   }
 
-  currentQuestion.choiceLabels.forEach((choice, index) => {
-    const btn = document.createElement("button");
-    btn.className = "answer-btn color-" + index;
-    btn.textContent = choice.label;
-    btn.addEventListener("click", () => handleQuizAnswer(choice.key, btn));
-    answerGrid.appendChild(btn);
-  });
-}
-
-function handleQuizAnswer(key, btn) {
-  if (key === currentQuestion.correctKey) {
-    btn.classList.add("correct");
-    playCorrectChime();
-    speak(currentQuestion.correctSpokenText, { rate: 0.6 });
-
-    starsCollected++;
-    renderStars();
-
-    if (starsCollected >= STARS_TO_FILL) {
-      setTimeout(() => {
-        launchConfetti(50);
-        speak("Wonderful job!", { rate: 0.6 });
-        starsCollected = 0;
-        renderStars();
-      }, 500);
+  function buildLetterQuestion(forcedKey) {
+    let correctItem;
+    if (forcedKey) {
+      correctItem = letterData.find((l) => l.letter === forcedKey);
+      if (!correctItem) {
+        dropWeak("letter", forcedKey);
+        return null;
+      }
+    } else {
+      correctItem = letterData[Math.floor(Math.random() * letterData.length)];
     }
-    setTimeout(newQuestion, 1600);
-  } else {
-    btn.classList.remove("shake");
-    void btn.offsetWidth;
-    btn.classList.add("shake");
-    playTryAgainTone();
-    speak("Try again!", { rate: 0.6 });
-  }
-}
 
-document.getElementById("quizRestartBtn").addEventListener("click", () => {
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-  starsCollected = 0;
+    const showPicture = Math.random() < 0.5;
+    return {
+      kind: "letter",
+      id: "letter:" + correctItem.letter,
+      memoryKey: correctItem.letter,
+      mode: "hear",
+      correctKey: correctItem.letter,
+      choiceLabels: pickChoices(letterData, correctItem, 4, (item) => item.letter).map((item) => ({
+        key: item.letter,
+        label: item.letter,
+      })),
+      renderSeePrompt() {},
+      listenLabel: "🔊 Hear the Letter",
+      listenAgainLabel: "🔊 Hear it again",
+      hearPrompt: showPicture
+        ? "Tap to hear the letter. Look at the picture!"
+        : "Tap the button to hear a letter!",
+      afterHearPrompt: "Tap the letter you heard!",
+      playListenSound() {
+        speak(correctItem.letter + " is for " + correctItem.word, { rate: 0.5 });
+        if (showPicture) {
+          objectDisplayQuiz.innerHTML = "";
+          const obj = document.createElement("span");
+          obj.className = "pop-object";
+          obj.textContent = correctItem.emoji;
+          objectDisplayQuiz.appendChild(obj);
+        }
+      },
+      correctSpokenText: "Yes! " + correctItem.letter + " is for " + correctItem.word + "!",
+    };
+  }
+
+  function buildAnimalQuestion(forcedKey) {
+    let correctItem;
+    if (forcedKey) {
+      correctItem = animalPool.find((a) => a.name === forcedKey);
+      if (!correctItem) {
+        dropWeak("animal", forcedKey);
+        return null;
+      }
+    } else {
+      correctItem = animalPool[Math.floor(Math.random() * animalPool.length)];
+    }
+
+    return {
+      kind: "animal",
+      id: "animal:" + correctItem.name,
+      memoryKey: correctItem.name,
+      mode: "hear",
+      correctKey: correctItem.emoji,
+      choiceLabels: pickChoices(animalPool, correctItem, 4, (item) => item.emoji).map((item) => ({
+        key: item.emoji,
+        label: item.emoji,
+      })),
+      renderSeePrompt() {},
+      listenLabel: "🔊 Hear the Name",
+      listenAgainLabel: "🔊 Hear it again",
+      hearPrompt: "Tap the button to hear an animal name!",
+      afterHearPrompt: "Tap the animal you heard!",
+      playListenSound() {
+        speak(correctItem.name, { rate: 0.6 });
+        setTimeout(() => playAnimalSound(correctItem.sound), 700);
+      },
+      correctSpokenText: "Yes! " + correctItem.name + "!",
+    };
+  }
+
+  function newQuestion() {
+    clearTimeout(nextTimer);
+    let q = null;
+    for (let attempts = 0; attempts < 8 && !q; attempts++) {
+      let builder;
+      let forcedKey;
+      const allowWeak = attempts < 7 && Object.keys(quizMemory.weak).length > 0;
+      if (allowWeak && Math.random() < WEAK_BIAS) {
+        const weak = pickWeakItem();
+        if (weak) {
+          forcedKey = weak.key;
+          builder = weak.kind === "number" ? buildNumberQuestion
+            : weak.kind === "letter" ? buildLetterQuestion
+            : buildAnimalQuestion;
+        }
+      }
+      if (!builder) {
+        const r = Math.random();
+        builder = r < 0.42 ? buildNumberQuestion
+          : r < 0.84 ? buildLetterQuestion
+          : buildAnimalQuestion;
+      }
+      const built = builder(forcedKey);
+      if (!built) continue;
+      if (built.id === lastQuestionId) continue;
+      q = built;
+    }
+    if (!q) q = buildNumberQuestion();
+
+    currentQuestion = q;
+    currentQuestion.hadError = false;
+    currentQuestion.heard = q.mode !== "hear";
+    lastQuestionId = q.id;
+    locked = false;
+
+    objectDisplayQuiz.innerHTML = "";
+    answerGrid.innerHTML = "";
+
+    if (q.mode === "see") {
+      listenWrap.style.display = "none";
+      q.renderSeePrompt();
+      speak("How many do you see?", { rate: 0.55 });
+    } else {
+      listenWrap.style.display = "block";
+      quizPromptBanner.textContent = q.hearPrompt;
+      listenBtn.textContent = q.listenLabel;
+      listenBtn.onclick = () => {
+        if (currentQuestion !== q || locked) return;
+        q.heard = true;
+        q.playListenSound();
+        quizPromptBanner.textContent = q.afterHearPrompt;
+        listenBtn.textContent = q.listenAgainLabel;
+      };
+    }
+
+    q.choiceLabels.forEach((choice, index) => {
+      const btn = document.createElement("button");
+      btn.className = "answer-btn color-" + index;
+      btn.textContent = choice.label;
+      btn.addEventListener("click", () => handleQuizAnswer(choice.key, btn));
+      answerGrid.appendChild(btn);
+    });
+  }
+
+  function handleQuizAnswer(key, btn) {
+    if (locked || !currentQuestion) return;
+    if (!currentQuestion.heard) {
+      listenBtn.classList.remove("shake");
+      void listenBtn.offsetWidth;
+      listenBtn.classList.add("shake");
+      return;
+    }
+
+    if (key === currentQuestion.correctKey) {
+      locked = true;
+      btn.classList.add("correct");
+      playCorrectChime();
+      speak(currentQuestion.correctSpokenText, { rate: 0.6 });
+
+      if (!currentQuestion.hadError) {
+        recordSuccess(currentQuestion.kind, currentQuestion.memoryKey);
+      }
+
+      starsCollected++;
+      renderStars();
+      if (starsCollected >= STARS_TO_FILL) {
+        clearTimeout(celebrateTimer);
+        celebrateTimer = setTimeout(() => {
+          launchConfetti(50);
+          speak("Wonderful job!", { rate: 0.6 });
+          starsCollected = 0;
+          renderStars();
+        }, 500);
+      }
+      clearTimeout(nextTimer);
+      nextTimer = setTimeout(newQuestion, 1700);
+    } else {
+      btn.classList.remove("shake");
+      void btn.offsetWidth;
+      btn.classList.add("shake");
+      playTryAgainTone();
+      speak("Try again!", { rate: 0.6 });
+      if (!currentQuestion.hadError) {
+        currentQuestion.hadError = true;
+        recordError(currentQuestion.kind, currentQuestion.memoryKey);
+      }
+    }
+  }
+
+  document.getElementById("quizRestartBtn").addEventListener("click", () => {
+    clearTimeout(nextTimer);
+    clearTimeout(celebrateTimer);
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    starsCollected = 0;
+    renderStars();
+    newQuestion();
+  });
+
   renderStars();
   newQuestion();
-});
-
-renderStars();
-newQuestion();
+})();
 
 /* =====================================================================
    PAGE 4: LETTERS
